@@ -21,6 +21,14 @@ def solve(maze):
         er, ec = divmod(goal, width)
         return abs(sr - er) + abs(sc - ec)
 
+    # Manhattan distance is a hard lower bound on any path; once a meeting
+    # candidate reaches it (or the da+db+1 frontier bound below), no later
+    # candidate can beat it, so the search can stop mid-level instead of
+    # scanning the rest of a possibly huge frontier.
+    manhattan = abs(start // width - goal // width) + abs(
+        start % width - goal % width
+    )
+
     # Flat codes with a wall row above and below. A row's LF is a wall, so
     # stepping left/right off a row lands on a wall, never wraps; the wall
     # rows stop steps off the top and bottom. Codes: 0 open, 255 wall,
@@ -44,15 +52,21 @@ def solve(maze):
     while front_a and front_b:
         # Any path not yet seen crosses between the two frontiers (or
         # beyond), so it has at least da + db + 1 moves.
-        if da + db + 1 >= best:
+        bound = da + db + 1
+        if bound >= best:
             break
-        if len(front_a) < len(front_b) or (len(front_a) == len(front_b) and da <= db):
+        len_a = len(front_a)
+        len_b = len(front_b)
+        if len_a < len_b or (len_a == len_b and da <= db):
             code = da + 2
             if code >= 255:
                 code += 1
             nxt = []
             append = nxt.append
             nd = da + 1
+            # Meeting candidate for an E-side code d is nd + (d - offset - 1);
+            # fold everything except d into one constant per level.
+            k = nd - offset - 1
             for u in front_a:
                 n = u - 1
                 d = dist[n]
@@ -60,36 +74,44 @@ def solve(maze):
                     dist[n] = code
                     append(n)
                 elif d > offset:
-                    cand = nd + d - offset - 1
+                    cand = d + k
                     if cand < best:
                         best = cand
+                        if best == bound or best == manhattan:
+                            return best
                 n = u + 1
                 d = dist[n]
                 if d == 0:
                     dist[n] = code
                     append(n)
                 elif d > offset:
-                    cand = nd + d - offset - 1
+                    cand = d + k
                     if cand < best:
                         best = cand
+                        if best == bound or best == manhattan:
+                            return best
                 n = u - w
                 d = dist[n]
                 if d == 0:
                     dist[n] = code
                     append(n)
                 elif d > offset:
-                    cand = nd + d - offset - 1
+                    cand = d + k
                     if cand < best:
                         best = cand
+                        if best == bound or best == manhattan:
+                            return best
                 n = u + w
                 d = dist[n]
                 if d == 0:
                     dist[n] = code
                     append(n)
                 elif d > offset:
-                    cand = nd + d - offset - 1
+                    cand = d + k
                     if cand < best:
                         best = cand
+                        if best == bound or best == manhattan:
+                            return best
             front_a = nxt
             da = nd
         else:
@@ -97,6 +119,11 @@ def solve(maze):
             nxt = []
             append = nxt.append
             nd = db + 1
+            # Meeting candidate for an S-side code d is nd + d - 1, or
+            # nd + d - 2 once d has skipped past the wall code 255; fold
+            # nd into both constants once per level.
+            k1 = nd - 1
+            k2 = nd - 2
             for u in front_b:
                 n = u - 1
                 d = dist[n]
@@ -104,36 +131,44 @@ def solve(maze):
                     dist[n] = code
                     append(n)
                 elif d < offset and d != 255:
-                    cand = nd + (d - 1 if d < 255 else d - 2)
+                    cand = d + k1 if d < 255 else d + k2
                     if cand < best:
                         best = cand
+                        if best == bound or best == manhattan:
+                            return best
                 n = u + 1
                 d = dist[n]
                 if d == 0:
                     dist[n] = code
                     append(n)
                 elif d < offset and d != 255:
-                    cand = nd + (d - 1 if d < 255 else d - 2)
+                    cand = d + k1 if d < 255 else d + k2
                     if cand < best:
                         best = cand
+                        if best == bound or best == manhattan:
+                            return best
                 n = u - w
                 d = dist[n]
                 if d == 0:
                     dist[n] = code
                     append(n)
                 elif d < offset and d != 255:
-                    cand = nd + (d - 1 if d < 255 else d - 2)
+                    cand = d + k1 if d < 255 else d + k2
                     if cand < best:
                         best = cand
+                        if best == bound or best == manhattan:
+                            return best
                 n = u + w
                 d = dist[n]
                 if d == 0:
                     dist[n] = code
                     append(n)
                 elif d < offset and d != 255:
-                    cand = nd + (d - 1 if d < 255 else d - 2)
+                    cand = d + k1 if d < 255 else d + k2
                     if cand < best:
                         best = cand
+                        if best == bound or best == manhattan:
+                            return best
             front_b = nxt
             db = nd
     return best if best < _OFFSET else -1
